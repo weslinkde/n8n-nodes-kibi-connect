@@ -1,0 +1,91 @@
+{
+  "name": "Turn form answers into tasks",
+  "nodes": [
+    {
+      "parameters": {
+        "autoRegister": true,
+        "events": [
+          "form_answer.created"
+        ],
+        "ignoreOwnWrites": true
+      },
+      "name": "New form answer",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnectTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "kibi-form-answer-to-task"
+    },
+    {
+      "parameters": {
+        "resource": "form",
+        "operation": "getAnswer",
+        "formId": "={{ $json.data.form_id }}",
+        "answerId": "={{ $json.data.answer_id }}"
+      },
+      "name": "Read the answer",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "title": "=New answer: {{ $('New form answer').item.json.data.form_name }}",
+        "description": "=<p>Submitted {{ $('New form answer').item.json.data.submitted_at }} ({{ $('New form answer').item.json.data.origin }})</p><pre>{{ JSON.stringify($json.values ?? $json, null, 2) }}</pre>",
+        "status": "open",
+        "priority": "medium",
+        "assigneeId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "groupId": "",
+        "contentFormat": "html"
+      },
+      "name": "Create a task",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "New form answer": {
+      "main": [
+        [
+          {
+            "node": "Read the answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the answer": {
+      "main": [
+        [
+          {
+            "node": "Create a task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

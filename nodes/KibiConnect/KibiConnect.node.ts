@@ -22,6 +22,16 @@ import { taskDescription } from './resources/task';
 import { timeTrackingDescription } from './resources/timeTracking';
 import { userDescription } from './resources/user';
 import { wikiDescription } from './resources/wiki';
+import { buildingDescription } from './resources/building';
+import { companyDescription } from './resources/company';
+import { contactDescription } from './resources/contact';
+import { crmCommentDescription } from './resources/crmComment';
+import { dealDescription } from './resources/deal';
+import { formDescription } from './resources/form';
+import { kaiAgentDescription } from './resources/kaiAgent';
+import { mailboxDescription } from './resources/mailbox';
+import { noteDescription } from './resources/note';
+import { taskTimeEntryDescription } from './resources/taskTimeEntry';
 import { kibiRoutingRequest } from './shared/routing';
 
 export class KibiConnect implements INodeType {
@@ -36,7 +46,7 @@ export class KibiConnect implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Read and write chat, posts, wiki pages, tasks, calendar events, groups, files, documents and time tracking in Kibi Connect',
+			'Read and write chat, posts, wiki, tasks, calendar, groups, files, documents, notes, forms, CRM, rooms and time tracking in Kibi Connect',
 		defaults: {
 			name: 'Kibi Connect',
 		},
@@ -74,6 +84,12 @@ export class KibiConnect implements INodeType {
 				routing: { send: { paginate: true } },
 				options: [
 					{
+						name: 'Building',
+						value: 'building',
+						description:
+							'Buildings, floors and shared places: book desks, parking spaces and lockers',
+					},
+					{
 						name: 'Calendar Event',
 						value: 'calendarEvent',
 						description: 'Appointments and meetings',
@@ -87,6 +103,26 @@ export class KibiConnect implements INodeType {
 						name: 'Chat',
 						value: 'chat',
 						description: 'Send and read messages, react to them',
+					},
+					{
+						name: 'Company',
+						value: 'company',
+						description: 'Companies in the address book (CRM)',
+					},
+					{
+						name: 'Contact',
+						value: 'contact',
+						description: 'People in the address book (CRM)',
+					},
+					{
+						name: 'CRM Comment',
+						value: 'crmComment',
+						description: 'Comments on contacts and companies',
+					},
+					{
+						name: 'Deal',
+						value: 'deal',
+						description: 'Sales deals, their pipelines and stages',
 					},
 					{
 						name: 'Document',
@@ -105,14 +141,34 @@ export class KibiConnect implements INodeType {
 						description: 'Folders of the file manager — needs the files:read / files:write scopes',
 					},
 					{
+						name: 'Form',
+						value: 'form',
+						description: 'Forms and their answers',
+					},
+					{
 						name: 'Group',
 						value: 'group',
 						description: 'Teams, departments and projects, with their posts, members and files',
 					},
 					{
+						name: 'Kai Agent',
+						value: 'kaiAgent',
+						description: 'Run the custom agents of Kai, the Kibi AI assistant',
+					},
+					{
+						name: 'Mailbox',
+						value: 'mailbox',
+						description: 'Kibi Mail mailboxes',
+					},
+					{
 						name: 'Media',
 						value: 'media',
 						description: 'Upload images for wiki pages',
+					},
+					{
+						name: 'Note',
+						value: 'note',
+						description: 'Personal and group notes',
 					},
 					{
 						name: 'Notification',
@@ -132,7 +188,8 @@ export class KibiConnect implements INodeType {
 					{
 						name: 'Share Link',
 						value: 'shareLink',
-						description: 'Public links to files and folders — needs the files:read / files:write scopes',
+						description:
+							'Public links to files and folders — needs the files:read / files:write scopes',
 					},
 					{
 						name: 'Shared Wiki',
@@ -148,6 +205,11 @@ export class KibiConnect implements INodeType {
 						name: 'Task',
 						value: 'task',
 						description: 'Work items on a board',
+					},
+					{
+						name: 'Task Time Entry',
+						value: 'taskTimeEntry',
+						description: 'Effort booked on tasks, for billing',
 					},
 					{
 						name: 'Time Tracking',
@@ -186,6 +248,16 @@ export class KibiConnect implements INodeType {
 			...timeTrackingDescription,
 			...userDescription,
 			...wikiDescription,
+			...taskTimeEntryDescription,
+			...noteDescription,
+			...mailboxDescription,
+			...kaiAgentDescription,
+			...formDescription,
+			...dealDescription,
+			...crmCommentDescription,
+			...contactDescription,
+			...companyDescription,
+			...buildingDescription,
 		],
 	};
 

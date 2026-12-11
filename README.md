@@ -5,36 +5,46 @@
 
 Kibi Connect is a workplace collaboration platform for companies whose people are mostly not
 at a desk: production, logistics, care, trades, retail. Chat, feed, wiki, tasks, calendar,
-groups, files and documents, time tracking and video calls live in one platform, hosted in the
-EU. This package lets n8n read from and write to a Kibi Connect tenant, and start workflows
+groups, files and documents, notes, forms, a CRM, rooms and desk booking, time tracking and
+video calls live in one platform, hosted in the EU. This package lets n8n read from and write to a Kibi Connect tenant, and start workflows
 when something happens there.
 
 ## What is in the package
 
-**Kibi Connect** — the action node. 18 resources, 129 operations, one per endpoint of the
+**Kibi Connect** — the action node. 28 resources, 221 operations, one per endpoint of the
 REST API. Every list operation offers *Return All* with automatic paging, every ID field
 validates the 26-character Kibi ID before a request goes out, and the pickers for people,
 conversations, group types and absence types load their options from your tenant.
 
 | Resource | What it covers |
 |---|---|
+| Building | Buildings, floors and what stands on them; book desks, parking spaces and lockers, cancel, check in |
 | Calendar Event | Create, read, update and delete events; upsert by external ID |
 | Call Link | Meeting links that guests open without a Kibi account; create, reschedule, deactivate |
-| Chat | Send messages to a conversation or directly to a person, read messages, react |
+| Chat | Send messages to a conversation or directly to a person, read, edit and find sent messages, react |
+| Company | Companies in the address book (CRM): create, update, upsert by external ID, link to an external record |
+| Contact | People in the address book (CRM), with their company; upsert by external ID |
+| CRM Comment | Comments on contacts and companies: mirror messages from an ERP or CRM, read new ones, tombstones of deleted ones |
+| Deal | Sales deals with value, stage and owner; pipelines and stages, CRM tags; upsert by external ID |
 | Document | The document management system: upload, download, list with filters, fulltext search, inbox, folder structure |
 | File | The file manager: upload, download, versions, search, star, trash and restore, share links, PDF conversion |
 | Folder | Folders of the file manager: create, update, tree, items, share links |
+| Form | Forms, their questions and answers; download files of an answer; send an answer |
 | Group | Teams, departments and projects with their posts, members, files and folders; create and map to an external ID |
+| Kai Agent | List and run the custom agents of Kai, the AI assistant of Kibi |
+| Mailbox | Kibi Mail mailboxes with aliases, out-of-office and signatures (read-only) |
 | Media | Upload images for wiki pages |
+| Note | Personal and group notes: create, edit, tags, pin, trash and restore, share, attachments |
 | Notification | Send notifications through Kibi's own delivery rules, read and mark them |
 | Post | News and announcements in the feed; upsert by external ID |
 | Search | Search posts, wiki pages and people in one call |
 | Share Link | Public links to files and folders: send, update, revoke, read the access log |
 | Shared Wiki | Wiki subtrees published for the outside world, including their images |
 | Survey | Published surveys and their answer options (read-only) |
-| Task | Work items on a board, with any number of assignees; upsert by external ID |
-| Time Tracking | Clock in and out, time entries, absences, balances, absence types, work schedules |
-| User | The employee directory (no private data) |
+| Task | Work items on a board, with any number of assignees; comments, attachments, booked time; upsert by external ID |
+| Task Time Entry | Effort booked on tasks, for billing: book, change, lock as billed, link to an ERP timesheet line |
+| Time Tracking | Clock in and out, switch project, time entries, absences (also every employee's, for HR systems), balances, absence types, work schedules, bookable projects |
+| User | The employee directory (no private data), and who the token acts as |
 | Wiki Page | Knowledge base pages; upsert by external ID |
 
 **Kibi Connect Trigger** — the trigger node. Starts a workflow when Kibi delivers a webhook:
@@ -77,19 +87,34 @@ Scope names and descriptions as Kibi lists them on the token form.
 
 | Resource | Scope | What the scope grants |
 |---|---|---|
+| Building | `buildings:read` | Read the buildings and floors the token owner sees, the areas and inventory on their plans, who booked which shared desk (where names are shown) and the token owner's own desk bookings |
+| | `desks:write` | Book shared desks, parking spaces and lockers by the half day, cancel bookings and check in on behalf of the token owner (room managers also for colleagues) |
+| | `inventory:write` | Create, update and delete inventory items on floor plans. Only takes effect for a token whose owner manages rooms |
 | Calendar Event | `calendar:read` | Read calendar events |
 | | `calendar:write` | Create, update, and delete calendar events |
 | Call Link | `calls:read` | Read meeting links created through this integration |
 | | `calls:write` | Create and manage meeting links, including on behalf of another user (for booking systems that own the appointment) |
 | Chat | `chat:read` | Read conversations and messages |
 | | `chat:write` | Send messages (for bots and automations) |
+| Company, Contact | `contacts:read` | Read address book contacts and companies the token owner may see, including the external mapping of the calling integration |
+| | `contacts:write` | Create and change address book contacts and companies (also upsert by external id) and link them to records in an external system (ERP, CRM); never deletes one |
+| CRM Comment | `comments:read` | Read comments on address book contacts and companies the token owner may see, including deleted ones (as tombstones) and the external mapping of the calling integration |
+| | `comments:write` | Write comments on address book contacts and companies as the token owner (upsert by external id, change and delete only its own) and link any visible comment to a record in an external system |
+| Deal | `deals:read` | Read sales deals (amounts included), their pipelines and stages that the token owner may see, including the external mapping of the calling integration (Get Tags needs `contacts:read`) |
+| | `deals:write` | Create, change, delete and upsert sales deals by external id and link them to records in an external system (ERP, CRM) |
 | Document | `files:read` | Read folders, items, versions and the sync change-feed |
 | | `files:write` | Create, update, move, delete and restore folders and items |
 | File, Folder, Share Link | `files:read` | Read folders, items, versions and the sync change-feed |
 | | `files:write` | Create, update, move, delete and restore folders and items |
+| Form | `forms:read` | Read forms and their answers: every answer of the forms the token owner administers, only their own of the forms they may fill in |
+| | `forms:write` | Send answers to forms as the token owner: only published forms they may fill in, without files; a sent answer cannot be changed |
 | Group | `groups:read` | Read public groups, members, posts and files |
 | | `groups:write` | Create groups and link them to objects in an external system (never changes an existing group) |
+| Kai Agent | `kai:use` | Ask Kai by voice or text and get its answer as text and speech, as the token owner and with their rights (billed to the token owner's Kai budget) |
+| Mailbox | `mail:read` | Read email through Kibi Mail on behalf of the token owner; a system administrator's token also lists every mailbox of the tenant with its aliases, out-of-office and signatures |
 | Media | `wiki:write` | Create and update wiki pages |
+| Note | `notes:read` | Read the token owner's notes — own notes, notes of their groups and notes shared with them — including tags, shares and attachments |
+| | `notes:write` | Create, edit, pin, trash, restore and permanently delete the token owner's notes, share them with colleagues, move them into groups and manage their attachments (Attach Files also needs `files:read`) |
 | Notification | `notifications:read` | Read user notifications |
 | | `notifications:write` | Send notifications to users (incl. push) |
 | Post | `posts:read` | Read published posts and announcements |
@@ -99,9 +124,11 @@ Scope names and descriptions as Kibi lists them on the token form.
 | Survey | `surveys:read` | Read surveys and results |
 | Task | `tasks:read` | Read tasks assigned to or created by token creator |
 | | `tasks:write` | Create and update tasks |
+| Task Time Entry (and Task > Get Time Entries) | `task-times:read` | Read task time (effort booked on tasks for billing): own bookings, and every booking in groups the token owner manages |
+| | `task-times:write` | Book, change and delete task time, link bookings to an external system and lock or unlock billed bookings |
 | Time Tracking | `time-tracking:read` | Read time entries, absences, balances and work schedules |
 | | `time-tracking:write` | Clock in and out, create and update time entries and absences |
-| User | `users:read` | Read public user directory (no private data) |
+| User | `users:read` | Read public user directory (no private data). Get Me works with any token, no scope needed |
 | Wiki Page | `wiki:read` | Read wiki pages and documentation |
 | | `wiki:write` | Create and update wiki pages |
 | Trigger (automatic mode) | `webhooks:read` | List the webhook endpoints this integration owns, and the events they can subscribe to |
@@ -199,7 +226,7 @@ For workflows that need finer control, switch the option off and branch on
 
 ## Examples
 
-Two ready-made workflows live in the `examples/` directory of the repository. Import one via
+Four ready-made workflows live in the `examples/` directory of the repository. Import one via
 **Workflow > Import from File**, then select your Kibi Connect credential in each node.
 
 ### Announce new posts in a chat channel
@@ -230,15 +257,39 @@ file in `data`, so the upload needs no adapting. Adapt the IMAP credential and f
 target *Folder ID* if the documents should not land in the DMS root, and the *Conversation*
 for the summary.
 
+### Turn form answers into tasks
+
+`examples/turn-form-answers-into-tasks.json`
+
+A **Kibi Connect Trigger** listens for `form_answer.created` — a damage report, a request, an
+application, filled in inside Kibi or through a public link. The delivery carries no answer
+content, so a **Kibi Connect** node (Form > Get Answer) reads it, and a second one (Task >
+Create) puts it on a board as a task with the answer in the description. The token needs
+`forms:read` and `tasks:write`, plus the webhook requirements above. Adapt the task's group
+and assignee.
+
+### Daily briefing from a Kai agent into chat
+
+`examples/daily-briefing-from-a-kai-agent.json`
+
+A **Schedule Trigger** fires on weekdays at 7:00, a **Kibi Connect** node (Kai Agent > Run)
+starts one of the tenant's custom Kai agents with its own start prompt — "what is due today,
+who is absent, what is new" — and a second node (Chat > Send Message) posts the answer into a
+team conversation. The token needs `kai:use` and `chat:write`; every run is booked to the
+token owner's Kai budget. Pick the agent (Kai Agent > Get Many lists them) and the
+conversation.
+
 ## Binary data
 
-- **Uploads** (Document > Create, File > Upload, Media > Upload) read the binary property named
+- **Uploads** (Document > Create, File > Upload, Media > Upload, Task > Add Attachment, Note >
+  Upload File) read the binary property named
   in *Input Binary Field* — `data` by default, which is what most n8n nodes produce. The file
   name and MIME type travel with it.
 - The Files API accepts a single-shot upload of up to **64 MiB**. Larger files need the
   chunked upload flow, which this package does not implement.
-- **Downloads** (Document > Download, File > Download, File > Download Version, Shared Wiki >
-  Get Media) produce a binary property `data`, and put `fileName`, `mimeType` and `fileSize`
+- Task > Add Attachment and Note > Upload File take files up to **50 MB**.
+- **Downloads** (Document > Download, File > Download, File > Download Version, Form >
+  Download Answer File, Task > Download Attachment, Shared Wiki > Get Media) produce a binary property `data`, and put `fileName`, `mimeType` and `fileSize`
   into the item's JSON. The file name is taken from Kibi's `Content-Disposition` header,
   umlauts included.
 - File > Download streams the bytes through the authenticated endpoint rather than following a
@@ -307,6 +358,28 @@ it moved the date itself a day back. Since 1.1.0 the whole moment is sent. A wor
 set a due date at midnight local time therefore lands on the day it always meant — which may
 be one day later than what the same workflow produced before.
 
+## CRM sync
+
+Company, Contact, Deal and CRM Comment are built for keeping Kibi's address book in step with
+an ERP or CRM such as Odoo:
+
+- **Upsert by External ID** creates the record or updates the one already mapped to your ID,
+  in one call. Run it as often as you like; it never creates a duplicate.
+- **Link to External ID** maps a record that already exists in both systems, for the first
+  sync run. *Linked Record Card* sets what people in Kibi see of the record in the source
+  system ("Linked with": source, label, link). Plain text only — no prices.
+- Contacts and deals point at companies by *Company External ID*, so sync companies first and
+  the rest needs no Kibi IDs at all.
+- *Tags Mode* **Managed** (default) removes only tags this integration set itself, so tags
+  people added in Kibi survive a sync.
+- Deal values are entered in the currency (1234.50) and sent to Kibi in cents.
+- CRM Comment > Get Many with *Only Unmapped* returns the comments written in Kibi that the
+  source system does not have yet; Get Deleted returns tombstones to delete mirrors.
+
+The trigger node reports `contact.*` and `company.*` events, and `form_answer.created` and
+`task.time_entry.*` too — the event list is loaded from your tenant, so new events appear
+without a package update.
+
 ## Compatibility
 
 - n8n 1.x.
@@ -317,6 +390,10 @@ be one day later than what the same workflow produced before.
 - The File, Folder and Share Link resources, and the Document resource's fulltext search,
   recent, inbox and doc-type reads, need a Kibi Connect version with the Files API V2 (6.x).
 - The Document and Time Tracking resources need their module installed in the tenant.
+- The resources added in 1.2.0 (Building, Company, Contact, CRM Comment, Deal, Form, Kai Agent,
+  Mailbox, Note, Task Time Entry) and the new Task, Chat, Time Tracking and User operations
+  need a current Kibi Connect release; kibi.de tenants have them. A module that is not
+  installed or not enabled for the token owner answers 404.
 
 ## License
 

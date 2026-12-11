@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-import { unwrapData } from '../../shared/descriptions';
+import { returnAll, unwrapData } from '../../shared/descriptions';
+import { DATE_TIME_HINT } from '../../shared/fields';
 
 const R = 'timeTracking';
 const show = { resource: [R] };
@@ -68,6 +69,17 @@ export const timeTrackingDescription: INodeProperties[] = [
 				description: 'Close the currently active time entry of the token owner',
 				routing: {
 					request: { method: 'POST', url: '/time-tracking/clock-out' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Switch Project',
+				value: 'switchProject',
+				action: 'Switch to another project',
+				description:
+					'End the running entry now and start a new one on another project in one step. Without a running entry it is a plain clock-in.',
+				routing: {
+					request: { method: 'POST', url: '/time-tracking/switch' },
 					output: { postReceive: unwrapData },
 				},
 			},
@@ -142,6 +154,28 @@ export const timeTrackingDescription: INodeProperties[] = [
 					'Read the balance of the token owner for the current month and year, plus the cumulative one',
 				routing: {
 					request: { method: 'GET', url: '/time-tracking/balance' },
+				},
+			},
+			{
+				name: 'Get Bookable Projects',
+				value: 'getBookables',
+				action: 'Get the bookable projects',
+				description:
+					'The groups the token owner may book time on, the three used most recently first. The ID is the Project ID of a clock-in.',
+				routing: {
+					request: { method: 'GET', url: '/time-tracking/bookables' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: "Get Every Employee's Absences",
+				value: 'getAllAbsences',
+				action: 'Get the absences of every employee',
+				description:
+					'A change feed of every absence in the tenant, for HR and payroll systems. Needs a token owner who may see every absence (e.g. HR manager). Notes and attachments are never included.',
+				routing: {
+					request: { method: 'GET', url: '/time-tracking/absences/all' },
+					output: { postReceive: unwrapData },
 				},
 			},
 			{
@@ -269,7 +303,7 @@ export const timeTrackingDescription: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Field',
 		default: {},
-		displayOptions: { show: { ...show, operation: ['clockIn'] } },
+		displayOptions: { show: { ...show, operation: ['clockIn', 'switchProject'] } },
 		options: [
 			{
 				displayName: 'Latitude',
@@ -394,7 +428,8 @@ export const timeTrackingDescription: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				placeholder: '17:00',
-				description: 'When the entry ends, as HH:MM. Leave empty for an entry that is still running.',
+				description:
+					'When the entry ends, as HH:MM. Leave empty for an entry that is still running.',
 				routing: { request: { body: { clock_out: '={{ $value }}' } } },
 			},
 			{
@@ -676,7 +711,34 @@ export const timeTrackingDescription: INodeProperties[] = [
 			{ name: 'Pending', value: 'pending' },
 			{ name: 'Rejected', value: 'rejected' },
 		],
-		displayOptions: { show: { ...show, operation: ['getAbsences'] } },
+		displayOptions: { show: { ...show, operation: ['getAbsences', 'getAllAbsences'] } },
 		routing: { request: { qs: { status: '={{ $value || undefined }}' } } },
 	},
+
+	{
+		displayName: 'Include Deleted',
+		name: 'includeDeleted',
+		type: 'boolean',
+		default: false,
+		description:
+			'Whether to also return deleted absences (with Deleted At set) — what a sync needs to remove its copies',
+		displayOptions: { show: { ...show, operation: ['getAllAbsences'] } },
+		routing: { request: { qs: { include_deleted: '={{ $value ? "true" : undefined }}' } } },
+	},
+	{
+		displayName: 'Changed Since',
+		name: 'updatedSince',
+		type: 'dateTime',
+		default: '',
+		description:
+			'Return only absences changed after this moment. Move the watermark forward after each run.',
+		hint: DATE_TIME_HINT,
+		displayOptions: { show: { ...show, operation: ['getAllAbsences'] } },
+		routing: {
+			request: {
+				qs: { updated_since: '={{ $value ? new Date($value).toISOString() : undefined }}' },
+			},
+		},
+	},
+	...returnAll(R, 'getAllAbsences'),
 ];

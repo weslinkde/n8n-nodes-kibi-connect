@@ -7,9 +7,9 @@ import { kibiRoutingRequest } from './shared/routing';
 const description = new KibiConnect().description;
 const properties = description.properties;
 
-const resourceValues = (
-	(properties[0].options ?? []) as INodePropertyOptions[]
-).map((option) => option.value as string);
+const resourceValues = ((properties[0].options ?? []) as INodePropertyOptions[]).map(
+	(option) => option.value as string,
+);
 
 const operationProperties = properties.filter((property) => property.name === 'operation');
 
@@ -36,8 +36,8 @@ describe('the node description', () => {
 			(property) => property.options as INodePropertyOptions[],
 		);
 
-		// 84 v1 operations + 4 v2 document reads + 41 Files API operations
-		expect(operations).toHaveLength(129);
+		// 176 v1 operations + 4 v2 document reads + 41 Files API operations
+		expect(operations).toHaveLength(221);
 	});
 
 	// The community-node linter checks each of these too, but it runs on the
@@ -122,10 +122,13 @@ describe('the node description', () => {
 				),
 			);
 
-		// Document Download, File Download, File Download Version, Shared Wiki Get Media
+		// Document Download, File Download, Form Download Answer File, Task
+		// Download Attachment, File Download Version, Shared Wiki Get Media
 		expect(downloads.map((option) => option.value).sort()).toEqual([
 			'download',
 			'download',
+			'downloadAnswerFile',
+			'downloadAttachment',
 			'downloadVersion',
 			'getMedia',
 		]);

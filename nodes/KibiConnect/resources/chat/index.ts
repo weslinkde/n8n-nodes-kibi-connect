@@ -71,6 +71,28 @@ export const chatDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Edit Message',
+				value: 'editMessage',
+				action: 'Edit a chat message',
+				description:
+					'Change the text of a message the token owner sent. Confidential messages and polls cannot be edited.',
+				routing: {
+					request: { method: 'PATCH', url: '=/chat/messages/{{$parameter.messageId}}' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Find Sent Message',
+				value: 'lookupMessage',
+				action: 'Find a message the token owner sent',
+				description:
+					'Find the one visible message with this exact text that the token owner sent to the conversation. Returns its message_id, for an edit or a reaction.',
+				routing: {
+					request: { method: 'POST', url: '/chat/messages/lookup' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
 				name: 'Get Conversations',
 				value: 'getConversations',
 				action: 'Get many conversations',
@@ -135,7 +157,7 @@ export const chatDescription: INodeProperties[] = [
 
 	{
 		displayName:
-			'Messages are sent as the person the API token belongs to — there is no separate bot identity. Recipients see that account\'s name and picture, so a token minted from a personal account will look like that colleague wrote it. Ask an administrator for a dedicated service account if that matters.',
+			"Messages are sent as the person the API token belongs to — there is no separate bot identity. Recipients see that account's name and picture, so a token minted from a personal account will look like that colleague wrote it. Ask an administrator for a dedicated service account if that matters.",
 		name: 'senderNotice',
 		type: 'notice',
 		default: '',
@@ -149,6 +171,12 @@ export const chatDescription: INodeProperties[] = [
 		displayOptions: {
 			show: { ...showOnlyForChat, operation: ['getMessages', 'sendMessage'] },
 		},
+	},
+
+	{
+		...conversationLocator,
+		displayOptions: { show: { ...showOnlyForChat, operation: ['lookupMessage'] } },
+		routing: { request: { body: { conversation_id: '={{ $value }}' } } },
 	},
 
 	{
@@ -189,7 +217,10 @@ export const chatDescription: INodeProperties[] = [
 		description: 'The message text. Up to 10,000 characters.',
 		placeholder: 'The nightly import finished: 412 records, 3 skipped.',
 		displayOptions: {
-			show: { ...showOnlyForChat, operation: ['sendMessage', 'sendDirect'] },
+			show: {
+				...showOnlyForChat,
+				operation: ['sendMessage', 'sendDirect', 'editMessage', 'lookupMessage'],
+			},
 		},
 		routing: {
 			request: { body: { body: '={{ $value }}' } },
@@ -202,10 +233,14 @@ export const chatDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The numeric ID of the message to react to, as returned by Get Messages',
+		description:
+			'The numeric ID of the message to react to or edit, as returned by Get Messages or Find Sent Message',
 		hint: 'Reactions address messages by their numeric ID, not by a ULID like everything else',
 		displayOptions: {
-			show: { ...showOnlyForChat, operation: ['addReaction', 'removeReaction'] },
+			show: {
+				...showOnlyForChat,
+				operation: ['addReaction', 'removeReaction', 'editMessage'],
+			},
 		},
 	},
 

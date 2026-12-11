@@ -25,6 +25,17 @@ export const userDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Get Me',
+				value: 'getMe',
+				action: 'Get the token owner',
+				description:
+					'Who the token acts as: ID, name, language and quiet hours. Works with any token, no scope needed.',
+				routing: {
+					request: { method: 'GET', url: '/me' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
 				name: 'Get Many',
 				value: 'getAll',
 				action: 'Get many users',
@@ -85,7 +96,7 @@ export const userDescription: INodeProperties[] = [
 
 	{
 		displayName:
-			'This is the public employee directory: name, department, position and picture. It never carries private data such as a home address or a date of birth, whatever the token\'s scopes are.',
+			"This is the public employee directory: name, department, position and picture. It never carries private data such as a home address or a date of birth, whatever the token's scopes are.",
 		name: 'directoryNotice',
 		type: 'notice',
 		default: '',

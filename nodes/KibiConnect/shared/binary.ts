@@ -108,3 +108,45 @@ export function extractFileName(contentDisposition: string | undefined): string 
 	const plain = /filename="?([^";]+)"?/i.exec(contentDisposition);
 	return plain !== null ? plain[1] : 'download';
 }
+
+/**
+ * Request options for an operation that answers with the file itself.
+ * `stream=1` makes Kibi send the bytes through the API instead of a 302 to
+ * a presigned URL; endpoints that always stream ignore it.
+ */
+export const BINARY_REQUEST = {
+	qs: { stream: 1 },
+	headers: { Accept: '*/*' },
+	encoding: 'arraybuffer' as const,
+	json: false,
+	returnFullResponse: true,
+};
+
+/**
+ * Like {@link uploadBinary}, for endpoints that take `files[]` — several
+ * files per request — rather than a single `file` part. One binary property
+ * per call; n8n runs the operation once per item anyway.
+ */
+export async function uploadBinaryAsFiles(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const binaryProperty = this.getNodeParameter('binaryPropertyName') as string;
+	const binaryData = this.helpers.assertBinaryData(binaryProperty);
+	const buffer = await this.helpers.getBinaryDataBuffer(binaryProperty);
+
+	const form = new FormData();
+	form.append(
+		'files[]',
+		new Blob([new Uint8Array(buffer)], { type: binaryData.mimeType }),
+		binaryData.fileName ?? 'upload',
+	);
+
+	requestOptions.body = form as unknown as IHttpRequestOptions['body'];
+	if (requestOptions.headers !== undefined) {
+		delete requestOptions.headers['Content-Type'];
+	}
+	requestOptions.json = false;
+
+	return requestOptions;
+}

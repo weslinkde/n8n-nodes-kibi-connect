@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
 import { mergeAssignees } from '../../shared/assignees';
+import { BINARY_REQUEST, downloadBinary, uploadBinaryAsFiles } from '../../shared/binary';
 import { returnAll, unwrapData } from '../../shared/descriptions';
 import {
 	DATE_TIME_HINT,
@@ -31,6 +32,29 @@ export const taskDescription: INodeProperties[] = [
 		noDataExpression: true,
 		displayOptions: { show },
 		options: [
+			{
+				name: 'Add Attachment',
+				value: 'addAttachment',
+				action: 'Attach a file to a task',
+				description:
+					'Upload binary data from the input item to the task. Needs update access to the task.',
+				routing: {
+					request: { method: 'POST', url: '=/tasks/{{$parameter.taskId}}/attachments' },
+					send: { preSend: [uploadBinaryAsFiles] },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Add Comment',
+				value: 'addComment',
+				action: 'Comment on a task',
+				description:
+					'Write a comment as the token owner. Mentions notify the people mentioned, as in Kibi.',
+				routing: {
+					request: { method: 'POST', url: '=/tasks/{{$parameter.taskId}}/comments' },
+					output: { postReceive: unwrapData },
+				},
+			},
 			{
 				name: 'Create',
 				value: 'create',
@@ -63,12 +87,46 @@ export const taskDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Download Attachment',
+				value: 'downloadAttachment',
+				action: 'Download a task attachment',
+				description: 'Fetch one attachment as binary data in the field data',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/tasks/{{$parameter.taskId}}/attachments/{{$parameter.attachmentId}}/download',
+						...BINARY_REQUEST,
+					},
+					output: { postReceive: [downloadBinary] },
+				},
+			},
+			{
 				name: 'Get',
 				value: 'get',
 				action: 'Get a task',
 				description: 'Read one task',
 				routing: {
 					request: { method: 'GET', url: '=/tasks/{{$parameter.taskId}}' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Get Attachments',
+				value: 'getAttachments',
+				action: 'Get the attachments of a task',
+				description: 'Every file attached to the task',
+				routing: {
+					request: { method: 'GET', url: '=/tasks/{{$parameter.taskId}}/attachments' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Get Comments',
+				value: 'getComments',
+				action: 'Get the comments of a task',
+				description: 'Every comment, oldest first; replies point at their parent',
+				routing: {
+					request: { method: 'GET', url: '=/tasks/{{$parameter.taskId}}/comments' },
 					output: { postReceive: unwrapData },
 				},
 			},
@@ -80,6 +138,16 @@ export const taskDescription: INodeProperties[] = [
 					'Read the tasks the token owner can see. Switch on Only Mine for the ones they created or are assigned to.',
 				routing: {
 					request: { method: 'GET', url: '/tasks' },
+					output: { postReceive: unwrapData },
+				},
+			},
+			{
+				name: 'Get Time Entries',
+				value: 'getTimeEntries',
+				action: 'Get the time booked on a task',
+				description: 'The task time bookings of this task. Needs task-times:read.',
+				routing: {
+					request: { method: 'GET', url: '=/tasks/{{$parameter.taskId}}/time-entries' },
 					output: { postReceive: unwrapData },
 				},
 			},
@@ -130,9 +198,59 @@ export const taskDescription: INodeProperties[] = [
 		'Task ID',
 		'taskId',
 		R,
-		['get', 'update', 'delete', 'deleteExternalRef'],
+		[
+			'get',
+			'update',
+			'delete',
+			'deleteExternalRef',
+			'addComment',
+			'getComments',
+			'addAttachment',
+			'getAttachments',
+			'downloadAttachment',
+			'getTimeEntries',
+		],
 		'The task to act on.',
 	),
+
+	{
+		displayName: 'Comment',
+		name: 'commentBody',
+		type: 'string',
+		required: true,
+		typeOptions: { rows: 4 },
+		default: '',
+		description: 'The comment. Plain text is fine under HTML.',
+		displayOptions: { show: { ...show, operation: ['addComment'] } },
+		routing: { request: { body: { body: '={{ $value }}' } } },
+	},
+	{
+		displayName: 'Reply To Comment ID',
+		name: 'parentId',
+		type: 'number',
+		default: 0,
+		description: 'The numeric ID of the comment this one answers. 0 for a new thread.',
+		displayOptions: { show: { ...show, operation: ['addComment'] } },
+		routing: { request: { body: { parent_id: '={{ $value || undefined }}' } } },
+	},
+	{
+		displayName: 'Attachment ID',
+		name: 'attachmentId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The attachment, as Get Attachments returns it',
+		displayOptions: { show: { ...show, operation: ['downloadAttachment'] } },
+	},
+	{
+		displayName: 'Input Binary Field',
+		name: 'binaryPropertyName',
+		type: 'string',
+		required: true,
+		default: 'data',
+		description: 'The binary property on the input item that holds the file. Up to 50 MB.',
+		displayOptions: { show: { ...show, operation: ['addAttachment'] } },
+	},
 	externalIdField(R, ['upsertByExternalId']),
 
 	{
@@ -226,7 +344,8 @@ export const taskDescription: INodeProperties[] = [
 	},
 
 	{
-		displayName: 'Assigning on Update replaces the whole list — the people named here are the people the task ends up with, not additions to whoever is on it already.',
+		displayName:
+			'Assigning on Update replaces the whole list — the people named here are the people the task ends up with, not additions to whoever is on it already.',
 		name: 'assigneeUpdateNotice',
 		type: 'notice',
 		default: '',
@@ -296,9 +415,11 @@ export const taskDescription: INodeProperties[] = [
 		routing: { request: { qs: { external_id: '={{ $value || undefined }}' } } },
 	},
 
-	contentFormatField(R, writeOps),
-	readFormatField(R, ['get', 'getAll']),
+	contentFormatField(R, [...writeOps, 'addComment']),
+	readFormatField(R, ['get', 'getAll', 'getComments']),
 	conditionalWriteField(R, ['update', 'upsertByExternalId']),
 	...changeScanFields(R, 'getAll'),
 	...returnAll(R, 'getAll'),
+	...returnAll(R, 'getComments'),
+	...returnAll(R, 'getTimeEntries'),
 ];
