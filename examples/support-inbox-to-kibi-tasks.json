@@ -1,0 +1,295 @@
+{
+  "name": "Turn a support inbox into Kibi Connect tasks with attachments and customer confirmation",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Turn a support inbox into Kibi Connect tasks\n\nEvery email to your support address becomes a task in Kibi Connect, with the attachments, a reference number, a due date that follows the priority and a confirmation to the customer. Urgent requests also ping the support team in chat. Ideal for small teams that do not want a separate helpdesk tool.\n\n### How it works\n1. **Email Trigger (IMAP)** picks up new emails including attachments.\n2. **Prepare ticket** drops auto-replies, cleans the subject, detects urgent wording (EN/DE) and builds a reference like `SUP-…`.\n3. **Create support task** files a task in your support group: due in 4 hours when urgent, otherwise in 2 days.\n4. Attachments are added to the task one by one.\n5. Urgent tickets are announced in the support chat.\n6. The customer gets a confirmation with the reference number.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `tasks:write`, `chat:write`. Also add an IMAP credential for the support mailbox and an SMTP credential for the confirmation.\n\n### Customize\n- Pick the support group in *Create support task* and the chat in *Alert support chat*.\n- Adjust the urgent keywords and due dates in *Prepare ticket*.\n- Change the confirmation text and sender address.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "c68d03ee-a9b6-4af3-ba13-436e3a3c7509",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Receive and qualify\nNew emails, auto-replies filtered out, priority detected.",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "001878bb-62be-4b96-b89f-b50102d38c61",
+      "name": "Sticky Note e999",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. File the task\nTask with description, due date and attachments.",
+        "width": 700,
+        "height": 480,
+        "color": 7
+      },
+      "id": "3fc54be0-00e9-489e-9227-846ecc584761",
+      "name": "Sticky Note 0cd9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Notify\nUrgent alert to the team, confirmation to the customer.",
+        "width": 520,
+        "height": 560,
+        "color": 7
+      },
+      "id": "0636af07-98fc-4377-bcf4-480db0b75d10",
+      "name": "Sticky Note ec7f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "postProcessAction": "read",
+        "format": "simple",
+        "downloadAttachments": true,
+        "options": {}
+      },
+      "id": "a193e772-950b-48d1-a256-7f4e8ef4f623",
+      "name": "Support mailbox (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn each email into a ticket: sender, clean subject, priority and a short reference.\n// Auto-replies and bounces are dropped so they never become tickets.\nconst URGENT = /(urgent|asap|dringend|eilt|ausfall|outage|down|störung|stoerung|not working|funktioniert nicht)/i;\nconst SKIP = /(no-?reply|mailer-daemon|postmaster)/i;\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  const from = String(j.from ?? '');\n  const address = (from.match(/<([^>]+)>/)?.[1] ?? from).trim();\n  if (!address || SKIP.test(address) || /^(auto|automatic reply|abwesenheit|out of office)/i.test(j.subject ?? '')) continue;\n  const subject = String(j.subject ?? '(no subject)').replace(/^((re|aw|fwd?|wg):\\s*)+/i, '').trim();\n  const body = String(j.textPlain ?? j.text ?? '').trim();\n  const priority = URGENT.test(subject + ' ' + body) ? 'high' : 'medium';\n  const ticketRef = 'SUP-' + Date.now().toString(36).toUpperCase().slice(-6) + out.length;\n  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n  out.push({\n    json: {\n      ticketRef, subject, priority,\n      fromName: from.replace(/<[^>]+>/, '').replace(/\"/g, '').trim() || address,\n      fromAddress: address,\n      descriptionHtml: `<p><strong>From:</strong> ${esc(from)}<br><strong>Received:</strong> ${esc(String(j.date ?? ''))}<br><strong>Reference:</strong> ${ticketRef}</p><hr><p>${esc(body).replace(/\\n/g, '<br>')}</p>`,\n      attachmentCount: Object.keys(item.binary ?? {}).length,\n    },\n    binary: item.binary,\n  });\n}\nreturn out;"
+      },
+      "id": "d3929303-2945-4104-8f09-e6789e6e1155",
+      "name": "Prepare ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "title": "=[{{ $json.ticketRef }}] {{ $json.subject }}",
+        "description": "={{ $json.descriptionHtml }}",
+        "status": "open",
+        "priority": "={{ $json.priority }}",
+        "dueDate": "={{ $json.priority === 'high' ? $now.plus({ hours: 4 }).toISO() : $now.plus({ days: 2 }).toISO() }}",
+        "groupId": "",
+        "contentFormat": "html"
+      },
+      "id": "05df5473-982c-4f23-9ade-cedbe9c8b636",
+      "name": "Create support task",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per attachment, each carrying the id of the task it belongs to.\nconst tickets = $('Prepare ticket').all();\nconst out = [];\n$input.all().forEach((task, i) => {\n  for (const file of Object.values(tickets[i]?.binary ?? {})) {\n    out.push({ json: { taskId: task.json.id, fileName: file.fileName }, binary: { data: file } });\n  }\n});\nreturn out;"
+      },
+      "id": "535dc373-3071-4d84-a620-855baf0acf64",
+      "name": "One item per attachment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "addAttachment",
+        "taskId": "={{ $json.taskId }}",
+        "binaryPropertyName": "data"
+      },
+      "id": "65c56165-9d66-46aa-9193-e6c8e421238c",
+      "name": "Attach file to task",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a3fcc446-1260-43cd-9a7f-d0ddc70baeca",
+              "leftValue": "={{ $('Prepare ticket').item.json.priority }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "high"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3b43daaa-ab9d-4a49-bf08-797fc4e805bd",
+      "name": "Urgent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=Urgent support request {{ $('Prepare ticket').item.json.ticketRef }} from {{ $('Prepare ticket').item.json.fromName }}: {{ $('Prepare ticket').item.json.subject }}"
+      },
+      "id": "35e84861-d735-45d7-825b-fff06b491453",
+      "name": "Alert support chat",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Support <support@your-company.com>",
+        "toEmail": "={{ $('Prepare ticket').item.json.fromAddress }}",
+        "subject": "=Re: {{ $('Prepare ticket').item.json.subject }} [{{ $('Prepare ticket').item.json.ticketRef }}]",
+        "emailFormat": "text",
+        "text": "=Hello {{ $('Prepare ticket').item.json.fromName }},\n\nthank you for your message. We have received it under the reference {{ $('Prepare ticket').item.json.ticketRef }} and will get back to you as soon as possible.\n\nKind regards\nYour support team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8e60e250-1922-420b-96e1-93c0561d3348",
+      "name": "Confirm to customer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1240,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Support mailbox (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Prepare ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare ticket": {
+      "main": [
+        [
+          {
+            "node": "Create support task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create support task": {
+      "main": [
+        [
+          {
+            "node": "One item per attachment",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Urgent?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Confirm to customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per attachment": {
+      "main": [
+        [
+          {
+            "node": "Attach file to task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent?": {
+      "main": [
+        [
+          {
+            "node": "Alert support chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

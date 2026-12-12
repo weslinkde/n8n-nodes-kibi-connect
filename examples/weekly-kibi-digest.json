@@ -1,0 +1,297 @@
+{
+  "name": "Weekly Kibi Connect digest: wiki changes, posts and upcoming dates",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly Kibi Connect digest: wiki changes, posts and upcoming dates\n\nEvery Monday morning everyone gets one post in the Kibi Connect feed with the dates of the coming week, the wiki pages that changed and the posts of the last week. Good for teams where many people work in shifts or part-time and cannot follow everything.\n\n### How it works\n1. **Monday 7:30** the workflow starts.\n2. Kibi Connect returns wiki pages and posts changed in the last 7 days, and the events of the next 7 days.\n3. **Compose digest** builds one structured post with three sections. Empty weeks are skipped.\n4. **Publish digest** posts it to the feed. Managers get the numbers in chat.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `wiki:read`, `posts:read`, `posts:write`, `calendar:read`, `chat:write`.\n\n### Customize\n- Post to one group instead of everyone by setting a group ID.\n- Change day and time in the schedule.\n- Add tasks due this week or new colleagues.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "bcbbc278-fe84-4671-ae28-b7ff93399bf4",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Collect the week",
+        "width": 960,
+        "height": 320,
+        "color": 7
+      },
+      "id": "f2b3a120-509e-4ee8-91fe-21153427f2d3",
+      "name": "Sticky Note e76e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Compose and publish",
+        "width": 720,
+        "height": 320,
+        "color": 7
+      },
+      "id": "928ae510-bd19-44db-8634-46dd7c92f172",
+      "name": "Sticky Note 48e7",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        940,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "572055f9-f410-4cb0-bdd8-8b3e04400d57",
+      "name": "Monday 7:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "wiki",
+        "operation": "getAll",
+        "returnAll": true,
+        "updatedSince": "={{ $now.minus({ days: 7 }).toISO() }}"
+      },
+      "id": "9c594e55-7489-4507-8c07-feb08498930d",
+      "name": "Wiki pages changed this week",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "post",
+        "operation": "getAll",
+        "returnAll": true,
+        "updatedSince": "={{ $now.minus({ days: 7 }).toISO() }}"
+      },
+      "id": "195ff5a1-78f7-4ba5-a611-d0989d521f66",
+      "name": "Posts of the last week",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "calendarEvent",
+        "operation": "getAll",
+        "returnAll": true,
+        "startDate": "={{ $now.startOf('day').toISO() }}",
+        "endDate": "={{ $now.plus({ days: 7 }).toISO() }}"
+      },
+      "id": "635d1d23-dd58-41c7-bee9-703a2a1d5c71",
+      "name": "Events in the next 7 days",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        720,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compose one digest post from wiki pages, posts and upcoming events.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst real = (name) => $(name).all().map(i => i.json).filter(j => j && j.id);\nconst wiki = real('Wiki pages changed this week');\nconst posts = real('Posts of the last week');\nconst events = real('Events in the next 7 days');\nconst list = (rows, fn) => rows.length ? '<ul>' + rows.slice(0, 15).map(r => '<li>' + fn(r) + '</li>').join('') + '</ul>' : '<p>Nothing new.</p>';\nconst html =\n  '<h2>Upcoming dates</h2>' + list(events, e => `<strong>${esc(e.day ?? e.start ?? '')}</strong> ${esc(e.name ?? e.title)}`) +\n  '<h2>New in the wiki</h2>' + list(wiki, w => esc(w.title)) +\n  '<h2>Posts you might have missed</h2>' + list(posts, p => esc(p.title));\nreturn [{ json: { html, total: wiki.length + posts.length + events.length, wiki: wiki.length, posts: posts.length, events: events.length } }];"
+      },
+      "id": "d83a5ddc-b5da-472b-b6aa-2bfcebe6043c",
+      "name": "Compose digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b9d7fbce-fc35-49c1-aead-7c8e74393e05",
+              "leftValue": "={{ $json.total }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "afe8a8fa-83ab-4b6b-ba04-ab0567af6d8e",
+      "name": "Anything new?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "post",
+        "operation": "create",
+        "title": "=Your week from {{ $now.toFormat('dd.MM.yyyy') }}",
+        "body": "={{ $('Compose digest').item.json.html }}",
+        "status": "published",
+        "contentFormat": "html"
+      },
+      "id": "3d9057d6-8b88-437c-8dcc-a56e5964f913",
+      "name": "Publish digest",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=Weekly digest published: {{ $('Compose digest').item.json.events }} dates, {{ $('Compose digest').item.json.wiki }} wiki changes, {{ $('Compose digest').item.json.posts }} posts."
+      },
+      "id": "b00dbaf3-a75c-4dcb-b46c-f1494a084a77",
+      "name": "Numbers to managers",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 7:30": {
+      "main": [
+        [
+          {
+            "node": "Wiki pages changed this week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wiki pages changed this week": {
+      "main": [
+        [
+          {
+            "node": "Posts of the last week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posts of the last week": {
+      "main": [
+        [
+          {
+            "node": "Events in the next 7 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Events in the next 7 days": {
+      "main": [
+        [
+          {
+            "node": "Compose digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose digest": {
+      "main": [
+        [
+          {
+            "node": "Anything new?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything new?": {
+      "main": [
+        [
+          {
+            "node": "Publish digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish digest": {
+      "main": [
+        [
+          {
+            "node": "Numbers to managers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

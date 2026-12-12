@@ -1,0 +1,372 @@
+{
+  "name": "Bring a Google Calendar to frontline staff in Kibi Connect",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Bring a Google Calendar to frontline staff in Kibi Connect\n\nMany employees, for example in production, care or retail, have no Google account. This workflow mirrors a shared Google Calendar (company events, trainings, shift meetings) into the Kibi Connect calendar, keeps changes and cancellations in step, and announces important dates in the feed so everyone sees them on their phone.\n\n### How it works\n1. Three **Google Calendar Triggers** watch for new, changed and cancelled events.\n2. **Map event** converts dates, times and all-day events and builds the external ID `gcal-<event id>`.\n3. **Upsert Kibi event** creates the event or updates the linked one, so edits never create duplicates.\n4. Events with `#announce`, *important* or *wichtig* in title or description are also posted to the feed.\n5. Cancelled events are looked up by their external ID and removed from Kibi Connect.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `calendar:write`, `posts:write`, and a token with an integration slug. Add a Google Calendar credential.\n\n### Customize\n- Pick the calendar in all three triggers.\n- Use event type *Group* and a group ID to show events to one team only.\n- Change the keywords that trigger a feed post in *Map event*.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "dc3d95ff-0190-4c73-b06c-9a47340ebd2a",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Watch Google Calendar\nNew, changed and cancelled events.",
+        "width": 300,
+        "height": 720,
+        "color": 7
+      },
+      "id": "7d81de38-e01e-4ddf-a54c-4cbb45f17e89",
+      "name": "Sticky Note cabc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Mirror into Kibi Connect\nUpsert by external ID.",
+        "width": 500,
+        "height": 420,
+        "color": 7
+      },
+      "id": "0e353c26-3536-4470-ab9f-c67457fe716d",
+      "name": "Sticky Note 5a54",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Announce important dates",
+        "width": 460,
+        "height": 420,
+        "color": 7
+      },
+      "id": "e13b0565-8fba-4464-8a79-f500b925b841",
+      "name": "Sticky Note f054",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Remove cancelled events",
+        "width": 740,
+        "height": 260,
+        "color": 7
+      },
+      "id": "e0d6f616-adb7-47c9-8a82-857ea2a65ced",
+      "name": "Sticky Note ad05",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "triggerOn": "eventCreated",
+        "options": {}
+      },
+      "id": "3ff9055a-a71b-4f59-a6ac-dc69b92e6e27",
+      "name": "Event created",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "triggerOn": "eventUpdated",
+        "options": {}
+      },
+      "id": "728bccbf-bef3-403e-92df-4f9f5194a645",
+      "name": "Event updated",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "triggerOn": "eventCancelled",
+        "options": {}
+      },
+      "id": "4b966d44-9eee-42f0-afbe-94be4caa401e",
+      "name": "Event cancelled",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Map a Google Calendar event to the fields of a Kibi Connect event.\nreturn $input.all().map(item => {\n  const e = item.json;\n  const allDay = Boolean(e.start?.date);\n  const start = e.start?.dateTime ?? e.start?.date ?? '';\n  const end = e.end?.dateTime ?? '';\n  const text = `${e.summary ?? ''} ${e.description ?? ''}`;\n  return {\n    json: {\n      externalId: 'gcal-' + e.id,\n      name: e.summary || 'Untitled event',\n      day: start.slice(0, 10),\n      allDay,\n      startTime: allDay ? '' : start.slice(11, 16),\n      endTime: allDay || !end ? '' : end.slice(11, 16),\n      location: e.location ?? '',\n      description: (e.description ?? '') + (e.htmlLink ? `\\n\\nGoogle Calendar: ${e.htmlLink}` : ''),\n      announce: /#announce|#feed|important|wichtig/i.test(text),\n    },\n  };\n});"
+      },
+      "id": "2fad5661-29ed-4ba3-af7f-66c8acb01048",
+      "name": "Map event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendarEvent",
+        "operation": "upsertByExternalId",
+        "externalId": "={{ $json.externalId }}",
+        "name": "={{ $json.name }}",
+        "day": "={{ $json.day }}",
+        "fullDay": "={{ $json.allDay }}",
+        "startTime": "={{ $json.startTime }}",
+        "endTime": "={{ $json.endTime }}",
+        "type": "general",
+        "location": "={{ $json.location }}",
+        "description": "={{ $json.description }}"
+      },
+      "id": "3e8709d1-aeb7-4014-b9b9-65aedd96e7ca",
+      "name": "Upsert Kibi event",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        580,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ac25f7d0-efe7-4cef-83d6-8cdb9d7463b6",
+              "leftValue": "={{ $('Map event').item.json.announce }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b168fee1-4469-492a-b603-9561d9ea278a",
+      "name": "Important?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "post",
+        "operation": "create",
+        "title": "=Save the date: {{ $('Map event').item.json.name }}",
+        "body": "=<p><strong>{{ $('Map event').item.json.day }}</strong> {{ $('Map event').item.json.startTime }}{{ $('Map event').item.json.location ? ' · ' + $('Map event').item.json.location : '' }}</p><p>The date is in your Kibi Connect calendar.</p>",
+        "status": "published",
+        "contentFormat": "html"
+      },
+      "id": "b694a8b2-425f-4e00-a5a4-036911b1e597",
+      "name": "Announce in feed",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendarEvent",
+        "operation": "getAll",
+        "filterExternalId": "=gcal-{{ $json.id }}"
+      },
+      "id": "ff1451d7-879c-4c41-bf42-17c18f2ada5e",
+      "name": "Find linked Kibi event",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        340,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendarEvent",
+        "operation": "delete",
+        "eventId": "={{ $json.id }}"
+      },
+      "id": "fc469d00-a7cb-4b1c-a9b4-b3b68b981b5a",
+      "name": "Delete Kibi event",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        620,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Event created": {
+      "main": [
+        [
+          {
+            "node": "Map event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event updated": {
+      "main": [
+        [
+          {
+            "node": "Map event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map event": {
+      "main": [
+        [
+          {
+            "node": "Upsert Kibi event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Kibi event": {
+      "main": [
+        [
+          {
+            "node": "Important?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Important?": {
+      "main": [
+        [
+          {
+            "node": "Announce in feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event cancelled": {
+      "main": [
+        [
+          {
+            "node": "Find linked Kibi event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find linked Kibi event": {
+      "main": [
+        [
+          {
+            "node": "Delete Kibi event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

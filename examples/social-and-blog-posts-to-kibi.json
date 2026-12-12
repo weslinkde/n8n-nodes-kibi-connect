@@ -1,0 +1,509 @@
+{
+  "name": "Share your Instagram, LinkedIn and blog posts with employees in Kibi Connect",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Share your Instagram, LinkedIn and blog posts with employees in Kibi Connect\n\nEmployees, especially those without a desk, rarely follow the company's social channels. This workflow brings every new Instagram post, LinkedIn company post and blog article into Kibi Connect, either as a news post in the feed or as a chat message, so the whole team sees what the company publishes and can share it.\n\n### How it works\n1. Three sources: an **RSS Feed Trigger** for the blog, the **Instagram Graph API** and the **LinkedIn Posts API**, polled every 30 minutes.\n2. Each source is converted to one common shape (title, text, link, stable ID).\n3. **Only new posts** removes everything this workflow has already shared, so nothing is posted twice.\n4. **Settings** decides where it goes: `post` for the news feed, `chat` for a chat message.\n5. News posts are written with **upsert by external ID**, so a rerun never duplicates them.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `posts:write` and/or `chat:write`, token with an integration slug.\n- **Blog:** put your RSS feed URL into *Blog RSS feed*.\n- **Instagram:** a Facebook Graph API credential for an Instagram business account; put its account ID into *Get Instagram posts*.\n- **LinkedIn:** a LinkedIn OAuth2 credential with access to the Community Management API (`r_organization_social`); put your organization ID into *Get LinkedIn posts*.\n- Delete the branches you do not need.\n\n### Customize\n- Set `target` in *Settings* to `post` or `chat`, and pick the chat.\n- Post to one group only by setting a group ID in *Publish as news*.\n- Change the polling interval.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "064b9a00-4a5f-48bf-ad30-582820f6857c",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Sources\nBlog (RSS), Instagram, LinkedIn. Remove what you do not use.",
+        "width": 760,
+        "height": 860,
+        "color": 7
+      },
+      "id": "4cb3a865-ccb9-4837-9ca9-7e89501f6eb3",
+      "name": "Sticky Note a104",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Only new posts, then choose the channel",
+        "width": 660,
+        "height": 360,
+        "color": 7
+      },
+      "id": "07a54c2a-c187-4c16-a22c-5d04e83f60f9",
+      "name": "Sticky Note 2d79",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Publish in Kibi Connect\nNews post (upsert) or chat message.",
+        "width": 500,
+        "height": 480,
+        "color": 7
+      },
+      "id": "ce3386c6-6732-482d-8ae3-2e8017626908",
+      "name": "Sticky Note 3950",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 30,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "feedUrl": "https://your-company.com/blog/rss.xml"
+      },
+      "id": "989bdcc6-f318-4cbc-9a18-2b825366ffa6",
+      "name": "Blog RSS feed",
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Blog article from the RSS feed -> common shape.\nreturn $input.all().map(i => ({ json: {\n  sourceId: 'blog-' + (i.json.guid ?? i.json.link),\n  source: 'Blog',\n  title: i.json.title ?? 'New article',\n  text: (i.json.contentSnippet ?? '').slice(0, 600),\n  url: i.json.link,\n} }));"
+      },
+      "id": "7de59de4-3a53-44da-bdd8-0f89f9ff9b31",
+      "name": "Normalize blog article",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "e363f91a-3868-4c95-894d-0f7fcf922c6f",
+      "name": "Every 30 minutes (Instagram)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "graphApiVersion": "v23.0",
+        "node": "YOUR_INSTAGRAM_BUSINESS_ACCOUNT_ID",
+        "edge": "media",
+        "options": {
+          "fields": {
+            "field": [
+              {
+                "name": "id"
+              },
+              {
+                "name": "caption"
+              },
+              {
+                "name": "permalink"
+              },
+              {
+                "name": "timestamp"
+              },
+              {
+                "name": "media_type"
+              }
+            ]
+          },
+          "queryParameters": {
+            "parameter": [
+              {
+                "name": "limit",
+                "value": "10"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a2fd66b1-b759-4b3d-8fb4-c267d097aeaf",
+      "name": "Get Instagram posts",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1.1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Instagram media list -> common shape (only posts of the last 2 days, the dedupe step does the rest).\nconst since = Date.now() - 2 * 24 * 3600 * 1000;\nconst media = $input.first().json.data ?? [];\nreturn media\n  .filter(m => new Date(m.timestamp).getTime() > since)\n  .map(m => {\n    const caption = String(m.caption ?? '');\n    return { json: {\n      sourceId: 'instagram-' + m.id,\n      source: 'Instagram',\n      title: caption.split('\\n')[0].slice(0, 80) || 'New Instagram post',\n      text: caption.slice(0, 600),\n      url: m.permalink,\n    } };\n  });"
+      },
+      "id": "45984844-b259-4920-8f21-4a77888a695f",
+      "name": "Normalize Instagram posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "f9b44181-3691-43d0-b7ae-ac89fb1701ef",
+      "name": "Every 30 minutes (LinkedIn)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.linkedin.com/rest/posts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "linkedInOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "author"
+            },
+            {
+              "name": "author",
+              "value": "urn:li:organization:YOUR_ORGANIZATION_ID"
+            },
+            {
+              "name": "count",
+              "value": "10"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "LinkedIn-Version",
+              "value": "202511"
+            },
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18b1b045-1024-42cd-ab41-43c71e83bbd8",
+      "name": "Get LinkedIn posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// LinkedIn organization posts -> common shape.\nconst since = Date.now() - 2 * 24 * 3600 * 1000;\nconst posts = $input.first().json.elements ?? [];\nreturn posts\n  .filter(p => (p.publishedAt ?? p.createdAt ?? 0) > since && p.lifecycleState === 'PUBLISHED')\n  .map(p => {\n    const text = String(p.commentary ?? '');\n    return { json: {\n      sourceId: 'linkedin-' + p.id,\n      source: 'LinkedIn',\n      title: text.split('\\n')[0].slice(0, 80) || 'New LinkedIn post',\n      text: text.slice(0, 600),\n      url: 'https://www.linkedin.com/feed/update/' + p.id,\n    } };\n  });"
+      },
+      "id": "5a560aaf-94f9-4522-b254-4b962d4048c5",
+      "name": "Normalize LinkedIn posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.sourceId }}",
+        "options": {}
+      },
+      "id": "c426ce2e-c542-4e95-aa96-a221a4eb77fe",
+      "name": "Only new posts",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        740,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eeae88b3-6d97-4e74-86c4-e9c944de089c",
+              "name": "target",
+              "value": "post",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1c853263-871b-4498-bb14-4c742c74a4df",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4f7fc3c2-8fbc-4309-823d-9630a2dc4307",
+              "leftValue": "={{ $json.target }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "post"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "15d1343a-56ea-41d4-be35-ba8a26901c44",
+      "name": "As news post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "post",
+        "operation": "upsertByExternalId",
+        "externalId": "={{ $json.sourceId }}",
+        "title": "={{ $json.title }}",
+        "body": "=<p>{{ $json.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\\n/g, '<br>') }}</p><p><a href=\"{{ $json.url }}\">Open on {{ $json.source }}</a></p>",
+        "status": "published",
+        "notify": true,
+        "contentFormat": "html"
+      },
+      "id": "bec71252-266e-4f81-8e15-c9b9a419c27d",
+      "name": "Publish as news",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=New on {{ $json.source }}: {{ $json.title }}\n{{ $json.url }}"
+      },
+      "id": "56045725-b9b7-4c6f-91c9-8e112bbeea3f",
+      "name": "Send as chat message",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Blog RSS feed": {
+      "main": [
+        [
+          {
+            "node": "Normalize blog article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 minutes (Instagram)": {
+      "main": [
+        [
+          {
+            "node": "Get Instagram posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Instagram posts": {
+      "main": [
+        [
+          {
+            "node": "Normalize Instagram posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 minutes (LinkedIn)": {
+      "main": [
+        [
+          {
+            "node": "Get LinkedIn posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get LinkedIn posts": {
+      "main": [
+        [
+          {
+            "node": "Normalize LinkedIn posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize blog article": {
+      "main": [
+        [
+          {
+            "node": "Only new posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Instagram posts": {
+      "main": [
+        [
+          {
+            "node": "Only new posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize LinkedIn posts": {
+      "main": [
+        [
+          {
+            "node": "Only new posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new posts": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "As news post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "As news post?": {
+      "main": [
+        [
+          {
+            "node": "Publish as news",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send as chat message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "name": "Sync won Pipedrive deals into the Kibi Connect CRM and kick off delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Sync won Pipedrive deals into the Kibi Connect CRM and kick off delivery\n\nWhen a deal is won in Pipedrive, the customer appears in Kibi Connect as company, contact and won deal, all linked back to their Pipedrive records. A kick-off task goes to the delivery team and the win is shared in the sales chat. Sales keeps working in Pipedrive, while operations and frontline staff see the customer in Kibi Connect.\n\n### How it works\n1. **Pipedrive Trigger** fires on every deal change.\n2. **Deal won?** lets only deals pass that just switched to *won*.\n3. Organization and contact person are read from Pipedrive.\n4. Kibi Connect **upserts by external ID** company, contact and deal, so reruns never create duplicates.\n5. A kick-off task is created for the delivery group.\n6. The win is posted in the sales chat.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `contacts:write`, `deals:write`, `tasks:write`, `chat:write`. The token needs an integration slug, because the external IDs (`pipedrive-org-…`) live in its namespace. Add a Pipedrive API credential.\n\n### Customize\n- Choose the delivery group and the chat.\n- Map more fields (address, phone, owner) in the upsert nodes.\n- Deals with another currency than EUR: change the currency in *Upsert deal*.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "2a7c2994-1e60-470d-8633-de332de8d0a7",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Catch the win\nOnly deals that just changed to won.",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "d8529dfb-9955-4e72-b5da-dd001fa64aa7",
+      "name": "Sticky Note 61c3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Read details from Pipedrive",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "57398e00-ccfb-4dc4-94a8-16efbe0cb9d7",
+      "name": "Sticky Note 41f9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Mirror into the Kibi Connect CRM\nUpsert by external ID, no duplicates.",
+        "width": 720,
+        "height": 320,
+        "color": 7
+      },
+      "id": "1432f382-8fb2-467c-867c-2394fabb7a9a",
+      "name": "Sticky Note 1518",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        940,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Hand over",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "cd2ceb9e-3511-4837-8140-522594b8d3ee",
+      "name": "Sticky Note 8bd3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "action": "change",
+        "entity": "deal"
+      },
+      "id": "1e4843a5-aa22-41de-b2ab-a3cf6e70cb0f",
+      "name": "Pipedrive deal changed",
+      "type": "n8n-nodes-base.pipedriveTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "44630c9f-56bc-433c-996f-793ce05549f5",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "won",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "4d56e03f-b8b0-49d5-98f0-74701ab0ea24",
+              "leftValue": "={{ $json.previous?.status ?? '' }}",
+              "rightValue": "won",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fe5915ba-e8dc-4fd9-befb-87430f1531df",
+      "name": "Deal won?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "organization",
+        "operation": "get",
+        "organizationId": "={{ $json.data.org_id }}"
+      },
+      "id": "35c9d630-3ebb-4625-b0f7-48162eca704f",
+      "name": "Get organization",
+      "type": "n8n-nodes-base.pipedrive",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "person",
+        "operation": "get",
+        "personId": "={{ $('Deal won?').item.json.data.person_id }}"
+      },
+      "id": "6799f0e3-6140-4e9d-99de-68cb45f9cbc5",
+      "name": "Get contact person",
+      "type": "n8n-nodes-base.pipedrive",
+      "typeVersion": 2,
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "company",
+        "operation": "upsertByExternalId",
+        "externalId": "=pipedrive-org-{{ $('Get organization').item.json.id }}",
+        "name": "={{ $('Get organization').item.json.name }}",
+        "companyFields": {
+          "website": "={{ $('Get organization').item.json.website ?? '' }}"
+        },
+        "externalDisplay": {
+          "source": "Pipedrive",
+          "label": "=Pipedrive organization {{ $('Get organization').item.json.id }}"
+        }
+      },
+      "id": "e82063e4-a66f-48ff-bab0-e6afaf22fe7e",
+      "name": "Upsert company",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsertByExternalId",
+        "externalId": "=pipedrive-person-{{ $('Get contact person').item.json.id }}",
+        "contactFields": {
+          "firstName": "={{ $('Get contact person').item.json.first_name }}",
+          "lastName": "={{ $('Get contact person').item.json.last_name }}",
+          "email": "={{ ($('Get contact person').item.json.emails ?? []).find(e => e.primary)?.value ?? '' }}",
+          "phone": "={{ ($('Get contact person').item.json.phones ?? []).find(p => p.primary)?.value ?? '' }}",
+          "companyExternalId": "=pipedrive-org-{{ $('Get organization').item.json.id }}"
+        },
+        "externalDisplay": {
+          "source": "Pipedrive",
+          "label": "=Pipedrive person {{ $('Get contact person').item.json.id }}"
+        }
+      },
+      "id": "54327ab6-b4b7-4850-a2cd-d30c45c848cb",
+      "name": "Upsert contact",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "deal",
+        "operation": "upsertByExternalId",
+        "externalId": "=pipedrive-deal-{{ $('Deal won?').item.json.data.id }}",
+        "title": "={{ $('Deal won?').item.json.data.title }}",
+        "dealFields": {
+          "value": "={{ $('Deal won?').item.json.data.value }}",
+          "currency": "EUR",
+          "status": "won",
+          "companyExternalId": "=pipedrive-org-{{ $('Get organization').item.json.id }}",
+          "contactExternalId": "=pipedrive-person-{{ $('Get contact person').item.json.id }}"
+        }
+      },
+      "id": "462d0b90-6eb1-4f18-aabc-002e5767758f",
+      "name": "Upsert deal",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "title": "=Kick-off: {{ $('Deal won?').item.json.data.title }}",
+        "description": "=<p>New customer <strong>{{ $('Get organization').item.json.name }}</strong> won in Pipedrive.</p><p>Contact: {{ $('Get contact person').item.json.name }}<br>Deal value: {{ $('Deal won?').item.json.data.value }} {{ $('Deal won?').item.json.data.currency }}</p><p>Plan the kick-off meeting and the first delivery steps.</p>",
+        "status": "open",
+        "priority": "high",
+        "dueDate": "={{ $now.plus({ days: 3 }).toISO() }}",
+        "groupId": "",
+        "contentFormat": "html"
+      },
+      "id": "d3de43b4-18e1-48d4-92b1-e27172b5ac88",
+      "name": "Create kick-off task",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=Deal won: {{ $('Deal won?').item.json.data.title }} with {{ $('Get organization').item.json.name }} ({{ $('Deal won?').item.json.data.value }} {{ $('Deal won?').item.json.data.currency }}). The customer is now in the Kibi Connect CRM and the kick-off task is assigned."
+      },
+      "id": "e9a03f63-6dc4-4d9b-a325-4217b0513fbc",
+      "name": "Share the win in chat",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Pipedrive deal changed": {
+      "main": [
+        [
+          {
+            "node": "Deal won?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deal won?": {
+      "main": [
+        [
+          {
+            "node": "Get organization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get organization": {
+      "main": [
+        [
+          {
+            "node": "Get contact person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get contact person": {
+      "main": [
+        [
+          {
+            "node": "Upsert company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert company": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact": {
+      "main": [
+        [
+          {
+            "node": "Upsert deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert deal": {
+      "main": [
+        [
+          {
+            "node": "Create kick-off task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create kick-off task": {
+      "main": [
+        [
+          {
+            "node": "Share the win in chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

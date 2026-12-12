@@ -1,0 +1,270 @@
+{
+  "name": "Sync Notion pages into the Kibi Connect wiki",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Sync Notion pages into the Kibi Connect wiki\n\nKeeps a Notion database and the Kibi Connect wiki in step: pages changed in Notion during the last week are converted to Markdown and created or updated in the Kibi Connect wiki. Use it to migrate a Notion knowledge base step by step, or to bring Notion content to frontline staff who only use Kibi Connect on their phone.\n\n### How it works\n1. **Every morning** the workflow starts.\n2. **Get changed Notion pages** reads the pages of your database edited in the past week.\n3. **Get page as Markdown** loads each page's content.\n4. **Prepare wiki page** adds a source link and builds a stable external ID (`notion-<page id>`).\n5. **Upsert wiki page** creates the page in Kibi Connect or updates the one already linked, so pages are never duplicated.\n6. The wiki editors get a short summary in chat.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `wiki:write`, `chat:write`, and a token with an integration slug. Add a Notion credential and share the database with your Notion integration.\n\n### Customize\n- Pick the Notion database (data source) and the editors' chat.\n- Publish directly or set *Status* to draft so editors review first.\n- Change the schedule or the time window in the Notion filter.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "cadeb443-f571-42f1-a7b1-0a29f67feca0",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Read changed pages from Notion",
+        "width": 720,
+        "height": 320,
+        "color": 7
+      },
+      "id": "dd36785c-4351-438a-b32a-d65de4727116",
+      "name": "Sticky Note 2e64",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Write into the Kibi Connect wiki\nUpsert by external ID.",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "2417809f-7416-424a-b341-a43a3ad898b4",
+      "name": "Sticky Note 0a8b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Tell the editors",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "439c0974-cf68-4788-aee3-1d16ff100283",
+      "name": "Sticky Note a775",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "6160e340-19b5-4230-8459-7ec00d6840b3",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "dataSourceId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "returnAll": true,
+        "filterType": "json",
+        "filterJson": "={\"timestamp\": \"last_edited_time\", \"last_edited_time\": {\"past_week\": {}}}",
+        "options": {}
+      },
+      "id": "6a12facd-fe77-418c-8888-39e44af8a79c",
+      "name": "Get changed Notion pages",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "page",
+        "operation": "getMarkdown",
+        "pageId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      },
+      "id": "fb0b4b0f-aeea-4b3f-9b33-842568007288",
+      "name": "Get page as Markdown",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pair each Notion page with its Markdown and add a source line at the end.\nconst pages = $('Get changed Notion pages').all();\nreturn $input.all().map((md, i) => {\n  const page = pages[i].json;\n  return {\n    json: {\n      externalId: 'notion-' + page.id,\n      title: page.name || page.property_name || 'Untitled',\n      markdown: (md.json.markdown ?? '') + `\\n\\n---\\n_Source: [Notion](${page.url})_`,\n    },\n  };\n});"
+      },
+      "id": "2934d208-66a6-4eac-ba54-a2e39f3a9fd3",
+      "name": "Prepare wiki page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "wiki",
+        "operation": "upsertByExternalId",
+        "externalId": "={{ $json.externalId }}",
+        "title": "={{ $json.title }}",
+        "content": "={{ $json.markdown }}",
+        "contentFormat": "markdown",
+        "status": "published"
+      },
+      "id": "3f81f14d-16b1-4ffe-8441-2bf55c6ee79d",
+      "name": "Upsert wiki page",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One summary for the editors.\nconst pages = $input.all();\nconst titles = pages.map(p => '- ' + (p.json.title ?? p.json.name ?? p.json.id)).join('\\n');\nreturn [{ json: { count: pages.length, titles } }];"
+      },
+      "id": "58c80fc7-3e36-4896-b051-8854574950b6",
+      "name": "Summarize sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "={{ $json.count }} wiki pages synced from Notion:\n{{ $json.titles }}"
+      },
+      "id": "7c262fbd-3a02-45e8-9563-77e1a326186c",
+      "name": "Tell the wiki editors",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Get changed Notion pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get changed Notion pages": {
+      "main": [
+        [
+          {
+            "node": "Get page as Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get page as Markdown": {
+      "main": [
+        [
+          {
+            "node": "Prepare wiki page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare wiki page": {
+      "main": [
+        [
+          {
+            "node": "Upsert wiki page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert wiki page": {
+      "main": [
+        [
+          {
+            "node": "Summarize sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize sync": {
+      "main": [
+        [
+          {
+            "node": "Tell the wiki editors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

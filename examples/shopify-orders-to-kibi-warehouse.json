@@ -1,0 +1,286 @@
+{
+  "name": "Send paid Shopify orders to the warehouse team in Kibi Connect",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Send paid Shopify orders to the warehouse team in Kibi Connect\n\nWarehouse and packing staff rarely sit at a computer. This workflow turns every paid Shopify order into a pick & pack task in Kibi Connect, with the pick list and shipping address, so the team works from their phones. Express orders are flagged in the warehouse chat, and a cancelled order stops the team before the parcel leaves.\n\n### How it works\n1. **Order paid** fires for every paid order.\n2. **Build pick list** lists items, quantities, SKUs, shipping address and customer note, and detects express shipping.\n3. **Create picking task** files the task in the warehouse group: due in 2 hours for express, otherwise next day.\n4. Express orders are announced in the warehouse chat.\n5. **Order cancelled** warns the warehouse chat immediately.\n\n### Setup\n1. Install the verified community node **Kibi Connect** (`@weslink/n8n-nodes-kibi-connect`) from the node panel.\n2. In Kibi Connect an admin switches on the REST API (Administration → Integrations → API).\n3. Create an API token under *My profile → Integrations* with the scopes below and an integration slug such as `n8n`.\n4. Add the **Kibi Connect API** credential in n8n: your workspace URL (e.g. `https://your-company.kibi.de`), the token and the slug.\n**Scopes:** `tasks:write`, `chat:write`. Add a Shopify credential (access token) with the order webhooks.\n\n### Customize\n- Choose the warehouse group and chat.\n- Adapt the express keywords to your shipping methods.\n- Add a step that books the order into your ERP.",
+        "width": 520,
+        "height": 900,
+        "color": 4
+      },
+      "id": "b4c18ce0-74be-49a0-961b-c12fac282267",
+      "name": "Main note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. New paid order",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "89a48453-45a6-4664-a046-811df4a1c0a7",
+      "name": "Sticky Note 9dc2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Pick & pack task",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "89e35be4-579d-4d53-8fa7-c6c14a137ea7",
+      "name": "Sticky Note 5229",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Flag express orders",
+        "width": 460,
+        "height": 320,
+        "color": 7
+      },
+      "id": "1c77a6dc-eb9e-47b3-ae73-144452198c99",
+      "name": "Sticky Note 15fc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        940,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Stop cancelled orders",
+        "width": 720,
+        "height": 260,
+        "color": 7
+      },
+      "id": "74660ff0-253f-4f81-9be6-5d963ce2d2f6",
+      "name": "Sticky Note 877e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/paid"
+      },
+      "id": "960e7046-c481-4acf-bf8c-06f09616e985",
+      "name": "Order paid",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e2acf134-f867-4d3d-b85f-390d8aa8a9ec"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build a pick list for the warehouse from a paid Shopify order.\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nreturn $input.all().map(item => {\n  const o = item.json;\n  const express = (o.shipping_lines ?? []).some(l => /express|next day|same day|overnight/i.test(l.title ?? ''));\n  const a = o.shipping_address ?? {};\n  const lines = (o.line_items ?? []).map(l => `<li>${l.quantity} × ${esc(l.title)}${l.variant_title ? ' (' + esc(l.variant_title) + ')' : ''}${l.sku ? ' · SKU ' + esc(l.sku) : ''}</li>`).join('');\n  return {\n    json: {\n      order: o.name ?? '#' + o.order_number,\n      express,\n      itemCount: (o.line_items ?? []).reduce((n, l) => n + (l.quantity ?? 0), 0),\n      customer: [o.customer?.first_name, o.customer?.last_name].filter(Boolean).join(' '),\n      html: `<p><strong>Ship to:</strong> ${esc(a.name)}, ${esc(a.address1)}, ${esc(a.zip)} ${esc(a.city)}, ${esc(a.country)}</p><p><strong>Shipping:</strong> ${esc((o.shipping_lines ?? []).map(l => l.title).join(', ') || 'standard')}</p><ul>${lines}</ul>${o.note ? '<p><strong>Customer note:</strong> ' + esc(o.note) + '</p>' : ''}`,\n    },\n  };\n});"
+      },
+      "id": "042df8f8-fb3b-42be-a09c-c81eaec87e35",
+      "name": "Build pick list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "title": "=Pick & pack {{ $json.order }} ({{ $json.itemCount }} items){{ $json.express ? ' · EXPRESS' : '' }}",
+        "description": "={{ $json.html }}",
+        "status": "open",
+        "priority": "={{ $json.express ? 'high' : 'medium' }}",
+        "dueDate": "={{ $json.express ? $now.plus({ hours: 2 }).toISO() : $now.plus({ days: 1 }).toISO() }}",
+        "groupId": "",
+        "contentFormat": "html"
+      },
+      "id": "29b7feb5-796f-403a-9073-2a25b99b6363",
+      "name": "Create picking task",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "75223442-2351-4133-8815-fe038333a291",
+              "leftValue": "={{ $('Build pick list').item.json.express }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dc07fc99-3a6b-494c-b67d-230aecb582c0",
+      "name": "Express?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=Express order {{ $('Build pick list').item.json.order }} for {{ $('Build pick list').item.json.customer }}: please pick and pack first. The task is in Kibi Connect."
+      },
+      "id": "5f6c7303-b007-44c1-beb0-f98edc5d85d1",
+      "name": "Alert warehouse chat",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/cancelled"
+      },
+      "id": "469d42fd-d54f-4300-9617-0f0eb9e7f47a",
+      "name": "Order cancelled",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "2bc6fff8-69ac-45e2-b381-054ff416c690"
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "sendMessage",
+        "conversationId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "body": "=Order {{ $json.name }} was cancelled. Please do not ship it and put the items back into stock."
+      },
+      "id": "3042776e-64a0-4536-a6c4-3719d5a3ae25",
+      "name": "Stop the parcel",
+      "type": "@weslink/n8n-nodes-kibi-connect.kibiConnect",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Order paid": {
+      "main": [
+        [
+          {
+            "node": "Build pick list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build pick list": {
+      "main": [
+        [
+          {
+            "node": "Create picking task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create picking task": {
+      "main": [
+        [
+          {
+            "node": "Express?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Express?": {
+      "main": [
+        [
+          {
+            "node": "Alert warehouse chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order cancelled": {
+      "main": [
+        [
+          {
+            "node": "Stop the parcel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

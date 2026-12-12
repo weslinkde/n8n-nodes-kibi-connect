@@ -226,8 +226,23 @@ For workflows that need finer control, switch the option off and branch on
 
 ## Examples
 
-Four ready-made workflows live in the `examples/` directory of the repository. Import one via
-**Workflow > Import from File**, then select your Kibi Connect credential in each node.
+Eleven ready-made workflows live in the `examples/` directory of the repository. Import one via
+**Workflow > Import from File**, then select your Kibi Connect credential in each node. The
+first four are small building blocks; the templates after them are complete use cases with
+setup notes on the canvas, and connect Kibi Connect to systems many companies already run.
+
+| Template | Connects | File |
+|---|---|---|
+| Turn a support inbox into tasks, with attachments, priority and a confirmation to the customer | IMAP, SMTP | `support-inbox-to-kibi-tasks.json` |
+| Sync won deals into the CRM and kick off delivery | Pipedrive | `pipedrive-won-deals-to-kibi-crm.json` |
+| Sync Notion pages into the wiki | Notion | `notion-to-kibi-wiki.json` |
+| Bring a shared calendar to frontline staff, with changes and cancellations | Google Calendar | `google-calendar-to-kibi-calendar.json` |
+| Send paid orders to the warehouse team as pick & pack tasks | Shopify | `shopify-orders-to-kibi-warehouse.json` |
+| Share Instagram, LinkedIn and blog posts as news posts or chat messages | Instagram, LinkedIn, RSS | `social-and-blog-posts-to-kibi.json` |
+| Weekly digest of upcoming dates, wiki changes and posts | Kibi Connect only | `weekly-kibi-digest.json` |
+
+The templates write with **Upsert by External ID** wherever a record could arrive twice, so a
+rerun updates instead of duplicating. The external IDs live in the token's integration slug.
 
 ### Announce new posts in a chat channel
 
